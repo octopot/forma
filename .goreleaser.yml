@@ -1,49 +1,78 @@
-archive:
-  files:
-  - LICENSE
-  format: tar.gz
-  format_overrides:
-  - goos:   windows
-    format: zip
-  name_template: "{{.Binary}}_{{.Version}}_{{.Os}}-{{.Arch}}"
-  replacements:
-    386:    32bit
-    amd64:  64bit
+version: 2
 
-    darwin:  macOS
-    linux:   Linux
-    windows: Windows
+project_name: forma
 
-brew:
-  caveats: Use `form-api --help` to see detailed help message
-  commit_author:
-    name:  Kamil Samigullin
-    email: kamil@samigullin.info
-  description: Data Collector as a Service.
-  folder: Formula
-  github:
-    name:  homebrew-tap
-    owner: kamilsk
-  homepage: https://kamilsk.github.io/form-api/
+archives:
+  - id: forma
+    ids:
+      - forma
+      - formactl
+    files:
+      - LICENSE
+    formats: [tar.gz]
+    name_template: "{{.ProjectName}}_{{.Version}}_{{.Os}}-{{.Arch}}"
 
-build:
-  binary: form-api
-  env:
-  - CGO_ENABLED=0
-  goarch:
-  - 386
-  - amd64
-  goos:
-  - darwin
-  - linux
-  - windows
-  ldflags: -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
-  main: .
+# brews is deprecated upstream, but it is the only GoReleaser generator of a
+# Formula (as octopot/indexit and octomation/maintainer). Keep GoReleaser
+# pinned in CI.
+brews:
+  - name: forma
+    ids: [forma]
+    # a prerelease tag (vX.Y.Z-rcN) leaves the tap as it is
+    skip_upload: auto
+    commit_author:
+      use_github_app_token: true
+    description: "Data Collector as a Service."
+    directory: Formula
+    homepage: https://github.com/octopot/forma
+    repository:
+      owner: octolab
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    install: |
+      bin.install "forma"
+      generate_completions_from_executable(bin/"forma", "completion", shell_parameter_format: "--format=")
+      bin.install "formactl"
+      prefix.install_metafiles
+    test: |
+      system "#{bin}/forma", "version"
+      system "#{bin}/formactl", "version"
+
+builds:
+  - id: forma
+    binary: forma
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    goarch:
+      - amd64
+      - arm64
+    goos:
+      - darwin
+      - linux
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+    main: ./cmd/server
+  - id: formactl
+    binary: formactl
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    goarch:
+      - amd64
+      - arm64
+    goos:
+      - darwin
+      - linux
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+    main: ./cmd/client
 
 checksum: { name_template: checksums.txt }
 
 release:
-  draft: false
-  github:
-    name:  form-api
-    owner: kamilsk
+  # the repository comes from the git remote; a prerelease tag (vX.Y.Z-rcN)
+  # is published as a prerelease, never as Latest
+  prerelease: auto
